@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPU Scheduling Simulator</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for aesthetics */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #94a3b8;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-track {
+            background-color: #e2e8f0;
+            border-radius: 3px;
+        }
+        /* Style for Gantt chart blocks */
+        .gantt-block {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: white;
+            border: 1px solid rgba(0, 0, 0, 0.2);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .gantt-time {
+            font-size: 0.7rem;
+            font-weight: 500;
+            color: #475569;
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 p-4 md:p-8 min-h-screen">
+
+    <div class="max-w-7xl mx-auto">
+        <h1 class="text-3xl font-bold text-center text-slate-900 mb-8">CPU Scheduling Simulator</h1>
+
+        <!-- Main layout grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Left Column: Inputs -->
+            <div class="lg:col-span-1 bg-white p-6 rounded-lg shadow-lg">
+                <h2 class="text-xl font-semibold mb-4">1. Add Processes</h2>
+                
+                <!-- Input Form -->
+                <form id="add-process-form" class="space-y-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label for="arrival-time" class="block text-sm font-medium text-slate-600">Arrival Time</label>
+                            <input type="number" id="arrival-time" value="0" min="0" class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="burst-time" class="block text-sm font-medium text-slate-600">Burst Time</label>
+                            <input type="number" id="burst-time" value="1" min="1" class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="priority" class="block text-sm font-medium text-slate-600">Priority</label>
+                        <input type="number" id="priority" value="0" min="0" class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                    </div>
+                    
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-200">
+                        Add Process
+                    </button>
+                    <button type="button" id="add-defaults-btn" class="w-full bg-slate-500 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-slate-600 focus:outline-none focus:ring-2 focus:ring-slate-500 focus:ring-offset-2 transition duration-200">
+                        Add Default Set
+                    </button>
+                </form>
+
+                <!-- Process Table -->
+                <h2 class="text-xl font-semibold mt-6 mb-4">Process List</h2>
+                <div class="w-full overflow-x-auto rounded-lg border border-slate-200">
+                    <table class="min-w-full divide-y divide-slate-200">
+                        <thead class="bg-slate-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">PID</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Arrival</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Burst</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Priority</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="process-table-body" class="bg-white divide-y divide-slate-200">
+                            <!-- Rows will be injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <button type="button" id="clear-processes-btn" class="w-full mt-4 bg-red-600 text-white font-semibold py-2 px-4 rounded-md shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 transition duration-200">
+                    Clear All Processes
+                </button>
+            </div>
+
+            <!-- Right Column: Controls & Output -->
+            <div class="lg:col-span-2 space-y-6">
+                
+                <!-- Controls -->
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <h2 class="text-xl font-semibold mb-4">2. Run Simulation</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label for="algorithm" class="block text-sm font-medium text-slate-600">Algorithm</label>
+                            <select id="algorithm" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-slate-300 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm rounded-md">
+                                <option value="fcfs">FCFS (First-Come, First-Served)</option>
+                                <option value="sjf">SJF (Non-Preemptive)</option>
+                                <option value="sjrt">SJRT (Preemptive)</option>
+                                <option value="priority">Priority (Non-Preemptive)</option>
+                                <option value="rr">Round Robin</option>
+                            </select>
+                        </div>
+                        <div id="time-quantum-group" class="hidden">
+                            <label for="time-quantum" class="block text-sm font-medium text-slate-600">Time Quantum</label>
+                            <input type="number" id="time-quantum" value="2" min="1" class="mt-1 block w-full px-3 py-2 border border-slate-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm">
+                        </div>
+                        <div class="md:col-start-3 md:self-end">
+                            <button id="run-simulator-btn" class="w-full bg-green-600 text-white font-bold py-2 px-4 rounded-md shadow-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-200">
+                                Run Simulator
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Output Area -->
+                <div id="output-area" class="bg-white p-6 rounded-lg shadow-lg hidden space-y-6">
+                    
+                    <!-- Gantt Chart -->
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">Gantt Chart</h2>
+                        <div class="bg-slate-100 p-4 rounded-lg border border-slate-200 overflow-x-auto">
+                            <div id="gantt-chart-container" class="relative flex h-20 w-full min-w-[600px]">
+                                <!-- Gantt blocks will be injected here -->
+                            </div>
+                            <div id="gantt-chart-timeline" class="relative flex h-6 w-full min-w-[600px] border-t-2 border-slate-400">
+                                <!-- Gantt timeline markers will be injected here -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Results Table -->
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">Results</h2>
+                        <div class="w-full overflow-x-auto rounded-lg border border-slate-200">
+                            <table class="min-w-full divide-y divide-slate-200">
+                                <thead class="bg-slate-50">
+                                    <tr>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">PID</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Arrival</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Burst</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Priority</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Finish</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Turnaround</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">Waiting</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results-table-body" class="bg-white divide-y divide-slate-200">
+                                    <!-- Result rows will be injected here -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Averages -->
+                    <div>
+                        <h2 class="text-xl font-semibold mb-4">Averages</h2>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="bg-slate-100 p-4 rounded-lg text-center">
+                                <div class="text-sm font-medium text-slate-500">Avg. Turnaround Time</div>
+                                <div id="avg-turnaround-time" class="text-2xl font-bold text-indigo-600">0.00</div>
+                            </div>
+                            <div class="bg-slate-100 p-4 rounded-lg text-center">
+                                <div class="text-sm font-medium text-slate-500">Avg. Waiting Time</div>
+                                <div id="avg-waiting-time" class="text-2xl font-bold text-indigo-600">0.00</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const addProcessForm = document.getElementById('add-process-form');
+            const addDefaultsBtn = document.getElementById('add-defaults-btn');
+            const clearProcessesBtn = document.getElementById('clear-processes-btn');
+            const processTableBody = document.getElementById('process-table-body');
+            
+            const algorithmSelect = document.getElementById('algorithm');
+            const timeQuantumGroup = document.getElementById('time-quantum-group');
+            const timeQuantumInput = document.getElementById('time-quantum');
+            
+            const runSimulatorBtn = document.getElementById('run-simulator-btn');
+            const outputArea = document.getElementById('output-area');
+            
+            const ganttChartContainer = document.getElementById('gantt-chart-container');
+            const ganttChartTimeline = document.getElementById('gantt-chart-timeline');
+            
+            const resultsTableBody = document.getElementById('results-table-body');
+            const avgTurnaroundTimeEl = document.getElementById('avg-turnaround-time');
+            const avgWaitingTimeEl = document.getElementById('avg-waiting-time');
+
+            let processes = [];
+            let processCounter = 1;
+            
+            // Color palette for processes
+            const colors = [
+                '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#14b8a6',
+                '#06b6d4', '#3b82f6', '#8b5cf6', '#d946ef', '#ec4899', '#f43f5e'
+            ];
+            
+            function getProcessColor(id) {
+                const numId = parseInt(id.substring(1));
+                return colors[(numId - 1) % colors.length];
+            }
+            
+            function renderProcessTable() {
+                processTableBody.innerHTML = '';
+                if (processes.length === 0) {
+                    processTableBody.innerHTML = '<tr><td colspan="5" class="text-center px-4 py-4 text-slate-500 italic">No processes added.</td></tr>';
+                    return;
+                }
+                
+                processes.forEach((p, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <div class="flex items-center">
+                                <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${p.color}"></div>
+                                <span class="font-medium text-slate-900">${p.id}</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.arrivalTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.burstTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.priority}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
+                            <button class="text-red-600 hover:text-red-900" data-index="${index}">Remove</button>
+                        </td>
+                    `;
+                    row.querySelector('button').addEventListener('click', () => removeProcess(index));
+                    processTableBody.appendChild(row);
+                });
+            }
+            
+            function addProcess(e) {
+                if(e) e.preventDefault();
+                
+                const arrivalTime = parseInt(document.getElementById('arrival-time').value);
+                const burstTime = parseInt(document.getElementById('burst-time').value);
+                const priority = parseInt(document.getElementById('priority').value);
+                
+                if (isNaN(arrivalTime) || isNaN(burstTime) || isNaN(priority) || burstTime <= 0 || arrivalTime < 0 || priority < 0) {
+                    // Simple validation feedback, could be improved with a modal
+                    console.error("Invalid input");
+                    alert("Please enter valid, positive numbers for arrival, burst, and priority.");
+                    return;
+                }
+                
+                const newProcess = {
+                    id: `P${processCounter++}`,
+                    arrivalTime: arrivalTime,
+                    burstTime: burstTime,
+                    priority: priority,
+                    color: getProcessColor(`P${processCounter - 1}`)
+                };
+                
+                processes.push(newProcess);
+                processes.sort((a, b) => a.arrivalTime - b.arrivalTime || parseInt(a.id.substring(1)) - parseInt(b.id.substring(1)));
+                renderProcessTable();
+                
+                // Reset form inputs
+                document.getElementById('arrival-time').value = 0;
+                document.getElementById('burst-time').value = 1;
+                document.getElementById('priority').value = 0;
+            }
+
+            function addDefaultProcesses() {
+                // Clear existing processes first
+                processes = [];
+                processCounter = 1;
+
+                const defaultSet = [
+                    { arrival: 0, burst: 8, priority: 3 },
+                    { arrival: 1, burst: 4, priority: 1 },
+                    { arrival: 2, burst: 9, priority: 4 },
+                    { arrival: 3, burst: 5, priority: 2 },
+                ];
+                
+                defaultSet.forEach(p => {
+                    const newProcess = {
+                        id: `P${processCounter++}`,
+                        arrivalTime: p.arrival,
+                        burstTime: p.burst,
+                        priority: p.priority,
+                        color: getProcessColor(`P${processCounter - 1}`)
+                    };
+                    processes.push(newProcess);
+                });
+                
+                processes.sort((a, b) => a.arrivalTime - b.arrivalTime || parseInt(a.id.substring(1)) - parseInt(b.id.substring(1)));
+                renderProcessTable();
+            }
+            
+            function removeProcess(index) {
+                processes.splice(index, 1);
+                renderProcessTable();
+            }
+
+            function clearAllProcesses() {
+                processes = [];
+                processCounter = 1;
+                renderProcessTable();
+                outputArea.classList.add('hidden');
+            }
+            
+            function toggleTimeQuantum(e) {
+                if (e.target.value === 'rr') {
+                    timeQuantumGroup.classList.remove('hidden');
+                } else {
+                    timeQuantumGroup.classList.add('hidden');
+                }
+            }
+            
+            function runSimulator() {
+                if (processes.length === 0) {
+                    alert("Please add at least one process.");
+                    return;
+                }
+                
+                const algorithm = algorithmSelect.value;
+                const timeQuantum = parseInt(timeQuantumInput.value);
+                
+                // Create a deep copy of processes for simulation
+                const simProcesses = JSON.parse(JSON.stringify(processes));
+                
+                let results, ganttData;
+                
+                switch (algorithm) {
+                    case 'fcfs':
+                        [results, ganttData] = runFCFS(simProcesses);
+                        break;
+                    case 'sjf':
+                        [results, ganttData] = runSJF(simProcesses);
+                        break;
+                    case 'sjrt':
+                        [results, ganttData] = runSJRT(simProcesses);
+                        break;
+                    case 'priority':
+                        [results, ganttData] = runPriority(simProcesses);
+                        break;
+                    case 'rr':
+                        if (isNaN(timeQuantum) || timeQuantum <= 0) {
+                            alert("Please enter a valid Time Quantum for Round Robin.");
+                            return;
+                        }
+                        [results, ganttData] = runRR(simProcesses, timeQuantum);
+                        break;
+                }
+                
+                renderGanttChart(ganttData);
+                renderResultsTable(results);
+                outputArea.classList.remove('hidden');
+            }
+            
+            // --- SCHEDULING ALGORITHMS ---
+            
+            // 1. First-Come, First-Served (FCFS)
+            function runFCFS(jobs) {
+                jobs.sort((a, b) => a.arrivalTime - b.arrivalTime);
+                
+                let currentTime = 0;
+                let ganttData = [];
+                
+                jobs.forEach(job => {
+                    if (currentTime < job.arrivalTime) {
+                        // Add idle time
+                        ganttData.push({ id: 'Idle', start: currentTime, end: job.arrivalTime, color: '#cbd5e1' });
+                        currentTime = job.arrivalTime;
+                    }
+                    
+                    job.startTime = currentTime;
+                    job.finishTime = currentTime + job.burstTime;
+                    job.turnaroundTime = job.finishTime - job.arrivalTime;
+                    job.waitingTime = job.turnaroundTime - job.burstTime;
+                    
+                    ganttData.push({ id: job.id, start: job.startTime, end: job.finishTime, color: job.color });
+                    currentTime = job.finishTime;
+                });
+                
+                return [jobs, ganttData];
+            }
+
+            // 2. Shortest Job First (SJF) - Non-Preemptive
+            function runSJF(jobs) {
+                let currentTime = 0;
+                let completedJobs = [];
+                let ganttData = [];
+                let remainingJobs = jobs.map(j => ({...j})); // Clone
+                
+                while (remainingJobs.length > 0) {
+                    // Get all jobs that have arrived and are not yet completed
+                    let readyQueue = remainingJobs
+                        .filter(j => j.arrivalTime <= currentTime)
+                        .sort((a, b) => a.burstTime - b.burstTime);
+                    
+                    if (readyQueue.length === 0) {
+                        // No jobs ready, find the next job to arrive
+                        let nextJob = remainingJobs.sort((a, b) => a.arrivalTime - b.arrivalTime)[0];
+                        if (nextJob) {
+                            ganttData.push({ id: 'Idle', start: currentTime, end: nextJob.arrivalTime, color: '#cbd5e1' });
+                            currentTime = nextJob.arrivalTime;
+                            // Re-filter ready queue
+                            readyQueue = remainingJobs
+                                .filter(j => j.arrivalTime <= currentTime)
+                                .sort((a, b) => a.burstTime - b.burstTime);
+                        } else {
+                            break; // Should not happen if remainingJobs.length > 0
+                        }
+                    }
+                    
+                    // Select the shortest job from the ready queue
+                    let jobToRun = readyQueue[0];
+                    
+                    jobToRun.startTime = currentTime;
+                    jobToRun.finishTime = currentTime + jobToRun.burstTime;
+                    jobToRun.turnaroundTime = jobToRun.finishTime - jobToRun.arrivalTime;
+                    jobToRun.waitingTime = jobToRun.turnaroundTime - jobToRun.burstTime;
+                    
+                    ganttData.push({ id: jobToRun.id, start: jobToRun.startTime, end: jobToRun.finishTime, color: jobToRun.color });
+                    currentTime = jobToRun.finishTime;
+                    
+                    completedJobs.push(jobToRun);
+                    remainingJobs = remainingJobs.filter(j => j.id !== jobToRun.id);
+                }
+                
+                return [completedJobs, ganttData];
+            }
+
+            // 3. Shortest Job Remaining Time (SJRT) - Preemptive
+            function runSJRT(jobs) {
+                let currentTime = 0;
+                let completed = 0;
+                const n = jobs.length;
+                let ganttData = [];
+                let simJobs = jobs.map(j => ({ ...j, remainingTime: j.burstTime, isCompleted: false }));
+                
+                while (completed < n) {
+                    // Find all jobs that have arrived and still have time remaining
+                    let readyQueue = simJobs.filter(j => j.arrivalTime <= currentTime && !j.isCompleted);
+                    
+                    if (readyQueue.length === 0) {
+                        // No job is ready. Find the next job that will arrive.
+                        let nextArrival = Math.min(...simJobs.filter(j => !j.isCompleted).map(j => j.arrivalTime));
+                        if (nextArrival > currentTime) {
+                            ganttData.push({ id: 'Idle', start: currentTime, end: nextArrival, color: '#cbd5e1' });
+                            currentTime = nextArrival;
+                            continue; // Re-evaluate ready queue at new time
+                        }
+                    }
+                    
+                    // Sort ready queue by remaining time
+                    readyQueue.sort((a, b) => a.remainingTime - b.remainingTime);
+                    let jobToRun = readyQueue[0];
+                    
+                    // Find out when the next preemption check should happen
+                    // It's either when this job finishes, or when a new job arrives
+                    let nextArrivalTime = Math.min(
+                        ...simJobs
+                            .filter(j => !j.isCompleted && j.arrivalTime > currentTime)
+                            .map(j => j.arrivalTime)
+                    );
+                    if (nextArrivalTime === Infinity) nextArrivalTime = currentTime + jobToRun.remainingTime;
+
+                    let timeToRun = Math.min(jobToRun.remainingTime, nextArrivalTime - currentTime);
+
+                    // If a new job arrives at the *same time* with a shorter burst time,
+                    // we might need to run for 0 time (context switch).
+                    // This implementation simplifies by running for at least 1 unit or until next event.
+                    
+                    // Let's simplify to a time-step simulation (tick by tick) for robustness
+                    
+                    const startTime = currentTime;
+                    
+                    // Tick by tick
+                    jobToRun.remainingTime--;
+                    currentTime++;
+                    
+                    if (jobToRun.remainingTime === 0) {
+                        jobToRun.isCompleted = true;
+                        jobToRun.finishTime = currentTime;
+                        jobToRun.turnaroundTime = jobToRun.finishTime - jobToRun.arrivalTime;
+                        jobToRun.waitingTime = jobToRun.turnaroundTime - jobToRun.burstTime;
+                        completed++;
+                    }
+
+                    // Add to Gantt chart, merging with the previous block if it's the same process
+                    if (ganttData.length > 0 && ganttData[ganttData.length - 1].id === jobToRun.id) {
+                        ganttData[ganttData.length - 1].end = currentTime;
+                    } else {
+                        ganttData.push({ id: jobToRun.id, start: startTime, end: currentTime, color: jobToRun.color });
+                    }
+                }
+                
+                return [simJobs, ganttData];
+            }
+
+
+            // 4. Priority (Non-Preemptive)
+            function runPriority(jobs) {
+                // Assuming lower number means higher priority
+                let currentTime = 0;
+                let completedJobs = [];
+                let ganttData = [];
+                let remainingJobs = jobs.map(j => ({...j})); // Clone
+                
+                while (remainingJobs.length > 0) {
+                    // Get all jobs that have arrived
+                    let readyQueue = remainingJobs
+                        .filter(j => j.arrivalTime <= currentTime)
+                        .sort((a, b) => a.priority - b.priority); // Sort by priority
+                    
+                    if (readyQueue.length === 0) {
+                        // No jobs ready, find the next job to arrive
+                        let nextJob = remainingJobs.sort((a, b) => a.arrivalTime - b.arrivalTime)[0];
+                        if (nextJob) {
+                            ganttData.push({ id: 'Idle', start: currentTime, end: nextJob.arrivalTime, color: '#cbd5e1' });
+                            currentTime = nextJob.arrivalTime;
+                            // Re-filter ready queue
+                            readyQueue = remainingJobs
+                                .filter(j => j.arrivalTime <= currentTime)
+                                .sort((a, b) => a.priority - b.priority);
+                        } else {
+                            break;
+                        }
+                    }
+                    
+                    // Select the highest priority job from the ready queue
+                    let jobToRun = readyQueue[0];
+                    
+                    jobToRun.startTime = currentTime;
+                    jobToRun.finishTime = currentTime + jobToRun.burstTime;
+                    jobToRun.turnaroundTime = jobToRun.finishTime - jobToRun.arrivalTime;
+                    jobToRun.waitingTime = jobToRun.turnaroundTime - jobToRun.burstTime;
+                    
+                    ganttData.push({ id: jobToRun.id, start: jobToRun.startTime, end: jobToRun.finishTime, color: jobToRun.color });
+                    currentTime = jobToRun.finishTime;
+                    
+                    completedJobs.push(jobToRun);
+                    remainingJobs = remainingJobs.filter(j => j.id !== jobToRun.id);
+                }
+                
+                return [completedJobs, ganttData];
+            }
+            
+            // 5. Round Robin (RR)
+            function runRR(jobs, timeQuantum) {
+                let currentTime = 0;
+                let completed = 0;
+                const n = jobs.length;
+                let ganttData = [];
+                
+                let simJobs = jobs.map(j => ({ ...j, remainingTime: j.burstTime }));
+                let readyQueue = [];
+                let jobIndex = 0;
+
+                // Sort jobs by arrival time initially
+                simJobs.sort((a, b) => a.arrivalTime - b.arrivalTime);
+                
+                while (completed < n) {
+                    // Add newly arrived processes to the ready queue
+                    while (jobIndex < n && simJobs[jobIndex].arrivalTime <= currentTime) {
+                        readyQueue.push(simJobs[jobIndex]);
+                        jobIndex++;
+                    }
+                    
+                    if (readyQueue.length === 0) {
+                        // No job in queue. Check for idle time.
+                        if (jobIndex < n) {
+                            // There are still jobs to arrive
+                            ganttData.push({ id: 'Idle', start: currentTime, end: simJobs[jobIndex].arrivalTime, color: '#cbd5e1' });
+                            currentTime = simJobs[jobIndex].arrivalTime;
+                            // Add the new job
+                            readyQueue.push(simJobs[jobIndex]);
+                            jobIndex++;
+                        } else {
+                            // All jobs are done
+                            break;
+                        }
+                    }
+                    
+                    // Get the next process from the front of the queue
+                    let jobToRun = readyQueue.shift();
+                    
+                    const startTime = currentTime;
+                    let runTime = Math.min(jobToRun.remainingTime, timeQuantum);
+                    
+                    jobToRun.remainingTime -= runTime;
+                    currentTime += runTime;
+                    
+                    ganttData.push({ id: jobToRun.id, start: startTime, end: currentTime, color: jobToRun.color });
+                    
+                    // Add any jobs that arrived *while* this one was running
+                    while (jobIndex < n && simJobs[jobIndex].arrivalTime <= currentTime) {
+                        readyQueue.push(simJobs[jobIndex]);
+                        jobIndex++;
+                    }
+                    
+                    if (jobToRun.remainingTime === 0) {
+                        // Job is finished
+                        jobToRun.finishTime = currentTime;
+                        jobToRun.turnaroundTime = jobToRun.finishTime - jobToRun.arrivalTime;
+                        jobToRun.waitingTime = jobToRun.turnaroundTime - jobToRun.burstTime;
+                        completed++;
+                    } else {
+                        // Job is not finished, add it back to the end of the queue
+                        readyQueue.push(jobToRun);
+                    }
+                }
+                
+                return [simJobs, ganttData];
+            }
+
+
+            // --- RENDERING FUNCTIONS ---
+            
+            function renderGanttChart(ganttData) {
+                ganttChartContainer.innerHTML = '';
+                ganttChartTimeline.innerHTML = '';
+                
+                if (ganttData.length === 0) return;
+                
+                const totalTime = ganttData[ganttData.length - 1].end;
+                if (totalTime === 0) return;
+                
+                let lastTime = 0;
+                
+                // Add start time marker
+                ganttChartTimeline.appendChild(createTimeMarker(0, totalTime, true));
+
+                ganttData.forEach(block => {
+                    const duration = block.end - block.start;
+                    const widthPercent = (duration / totalTime) * 100;
+                    
+                    // Create Gantt block
+                    const blockEl = document.createElement('div');
+                    blockEl.className = 'gantt-block';
+                    blockEl.style.flexBasis = `${widthPercent}%`;
+                    blockEl.style.backgroundColor = block.color;
+                    blockEl.title = `${block.id} (Start: ${block.start}, End: ${block.end})`;
+                    
+                    const blockText = document.createElement('span');
+                    blockText.textContent = block.id;
+                    blockEl.appendChild(blockText);
+                    
+                    ganttChartContainer.appendChild(blockEl);
+                    
+                    // Create Timeline marker
+                    if (block.end > lastTime) {
+                        ganttChartTimeline.appendChild(createTimeMarker(block.end, totalTime));
+                        lastTime = block.end;
+                    }
+                });
+            }
+            
+            function createTimeMarker(time, totalTime, isStart = false) {
+                const marker = document.createElement('div');
+                marker.className = 'absolute top-0 flex flex-col items-center';
+                marker.style.left = `${(time / totalTime) * 100}%`;
+                
+                const line = document.createElement('div');
+                line.className = 'w-px h-2 bg-slate-400';
+                
+                const label = document.createElement('div');
+                label.className = 'gantt-time -translate-x-1/2 mt-0.5';
+                label.textContent = time;
+                
+                if (isStart) {
+                    label.classList.remove('-translate-x-1/2');
+                    label.classList.add('translate-x-px'); // Align left edge
+                } else if (time === totalTime) {
+                    label.classList.remove('-translate-x-1/2');
+                    label.classList.add('-translate-x-full'); // Align right edge
+                }
+
+                marker.appendChild(line);
+                marker.appendChild(label);
+                return marker;
+            }
+
+            function renderResultsTable(results) {
+                resultsTableBody.innerHTML = '';
+                let totalTurnaround = 0;
+                let totalWaiting = 0;
+                
+                // Sort results by Process ID for consistent display
+                results.sort((a, b) => parseInt(a.id.substring(1)) - parseInt(b.id.substring(1)));
+                
+                results.forEach(p => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td class="px-4 py-3 whitespace-nowrap">
+                            <div class="flex items-center">
+                                <div class="w-4 h-4 rounded-full mr-2" style="background-color: ${p.color}"></div>
+                                <span class="font-medium text-slate-900">${p.id}</span>
+                            </div>
+                        </td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.arrivalTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.burstTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.priority}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600">${p.finishTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600 font-medium">${p.turnaroundTime}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-slate-600 font-medium">${p.waitingTime}</td>
+                    `;
+                    resultsTableBody.appendChild(row);
+                    
+                    totalTurnaround += p.turnaroundTime;
+                    totalWaiting += p.waitingTime;
+                });
+                
+                const avgTurnaround = (totalTurnaround / results.length).toFixed(2);
+                const avgWaiting = (totalWaiting / results.length).toFixed(2);
+                
+                avgTurnaroundTimeEl.textContent = avgTurnaround;
+                avgWaitingTimeEl.textContent = avgWaiting;
+            }
+            
+            // --- Event Listeners ---
+            addProcessForm.addEventListener('submit', addProcess);
+            addDefaultsBtn.addEventListener('click', addDefaultProcesses);
+            clearProcessesBtn.addEventListener('click', clearAllProcesses);
+            algorithmSelect.addEventListener('change', toggleTimeQuantum);
+            runSimulatorBtn.addEventListener('click', runSimulator);
+            
+            // Initial render
+            addDefaultProcesses(); // Start with a default set for easy testing
+            // renderProcessTable(); // Use this if you want to start empty
+        });
+    </script>
+</body>
+</html>
